@@ -1,0 +1,238 @@
+--[[
+	MINI 16:9 LOADING SCREEN + LOADSTRING EXECUTION
+	------------------------------------------------
+	Runs the loadstring while the loading screen plays
+--]]
+
+local Players         = game:GetService("Players")
+local ReplicatedFirst  = game:GetService("ReplicatedFirst")
+local TweenService     = game:GetService("TweenService")
+local RunService       = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+-- ============ CONFIG ============
+local DURATION = 10   -- seconds, 1% -> 100%
+local BOX_SCALE = 0.4 -- how big the 16:9 box is (0.4 = small/mini)
+-- =================================
+
+ReplicatedFirst:RemoveDefaultLoadingScreen()
+
+-- ============ BUILD UI ============
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MiniLoadingScreen"
+screenGui.IgnoreGuiInset = true
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 1000
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Full-screen transparent holder (just positions the box, original game shows behind it)
+local backdrop = Instance.new("Frame")
+backdrop.Name = "Backdrop"
+backdrop.Size = UDim2.fromScale(1, 1)
+backdrop.BackgroundTransparency = 1
+backdrop.BorderSizePixel = 0
+backdrop.ZIndex = 1
+backdrop.Parent = screenGui
+
+-- Mini 16:9 box, centered
+local box = Instance.new("Frame")
+box.Name = "Box"
+box.AnchorPoint = Vector2.new(0.5, 0.5)
+box.Position = UDim2.fromScale(0.5, 0.5)
+box.Size = UDim2.fromScale(BOX_SCALE, BOX_SCALE)
+box.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+box.BorderSizePixel = 0
+box.ZIndex = 2
+box.Parent = backdrop
+
+local boxAspect = Instance.new("UIAspectRatioConstraint")
+boxAspect.AspectRatio = 16 / 9
+boxAspect.DominantAxis = Enum.DominantAxis.Width
+boxAspect.Parent = box
+
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 12)
+boxCorner.Parent = box
+
+local boxStroke = Instance.new("UIStroke")
+boxStroke.Color = Color3.fromRGB(255, 255, 255)
+boxStroke.Transparency = 0.85
+boxStroke.Thickness = 1
+boxStroke.Parent = box
+
+-- ===== Welcome title (top of box) =====
+local welcomeLabel = Instance.new("TextLabel")
+welcomeLabel.Name = "WelcomeLabel"
+welcomeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+welcomeLabel.Position = UDim2.fromScale(0.5, 0.12)
+welcomeLabel.Size = UDim2.fromScale(0.9, 0.14)
+welcomeLabel.BackgroundTransparency = 1
+welcomeLabel.Text = "Welcome To Free Duel"
+welcomeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+welcomeLabel.Font = Enum.Font.GothamBold
+welcomeLabel.TextScaled = true
+welcomeLabel.ZIndex = 3
+welcomeLabel.Parent = box
+
+-- ===== Player face (avatar headshot) =====
+local faceFrame = Instance.new("Frame")
+faceFrame.Name = "FaceFrame"
+faceFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+faceFrame.Position = UDim2.fromScale(0.5, 0.38)
+faceFrame.Size = UDim2.fromScale(0.2, 0.2)
+faceFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+faceFrame.BorderSizePixel = 0
+faceFrame.ZIndex = 3
+faceFrame.Parent = box
+
+local faceAspect = Instance.new("UIAspectRatioConstraint")
+faceAspect.AspectRatio = 1
+faceAspect.Parent = faceFrame
+
+local faceCorner = Instance.new("UICorner")
+faceCorner.CornerRadius = UDim.new(1, 0)
+faceCorner.Parent = faceFrame
+
+local faceStroke = Instance.new("UIStroke")
+faceStroke.Color = Color3.fromRGB(255, 255, 255)
+faceStroke.Transparency = 0.4
+faceStroke.Thickness = 2
+faceStroke.Parent = faceFrame
+
+local faceImage = Instance.new("ImageLabel")
+faceImage.Name = "FaceImage"
+faceImage.Size = UDim2.fromScale(1, 1)
+faceImage.BackgroundTransparency = 1
+faceImage.Image = ""
+faceImage.ScaleType = Enum.ScaleType.Crop
+faceImage.ZIndex = 4
+faceImage.Parent = faceFrame
+
+local faceImgCorner = Instance.new("UICorner")
+faceImgCorner.CornerRadius = UDim.new(1, 0)
+faceImgCorner.Parent = faceImage
+
+-- Detect and load the player's avatar face
+task.spawn(function()
+	local ok, content = pcall(function()
+		return Players:GetUserThumbnailAsync(
+			player.UserId,
+			Enum.ThumbnailType.HeadShot,
+			Enum.ThumbnailSize.Size420x420
+		)
+	end)
+	if ok and content then
+		faceImage.Image = content
+	end
+end)
+
+-- ===== Subscribe text (below avatar) =====
+local subLabel = Instance.new("TextLabel")
+subLabel.Name = "SubLabel"
+subLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+subLabel.Position = UDim2.fromScale(0.5, 0.58)
+subLabel.Size = UDim2.fromScale(0.85, 0.1)
+subLabel.BackgroundTransparency = 1
+subLabel.Text = "Sub 2 Yui, Barkie And KumaScrept"
+subLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+subLabel.Font = Enum.Font.GothamBold
+subLabel.TextScaled = true
+subLabel.ZIndex = 3
+subLabel.Parent = box
+
+-- ===== Progress bar =====
+local barTrack = Instance.new("Frame")
+barTrack.Name = "BarTrack"
+barTrack.AnchorPoint = Vector2.new(0.5, 0.5)
+barTrack.Position = UDim2.fromScale(0.5, 0.74)
+barTrack.Size = UDim2.fromScale(0.7, 0.05)
+barTrack.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+barTrack.BorderSizePixel = 0
+barTrack.ZIndex = 3
+barTrack.Parent = box
+
+local barTrackCorner = Instance.new("UICorner")
+barTrackCorner.CornerRadius = UDim.new(1, 0)
+barTrackCorner.Parent = barTrack
+
+local barFill = Instance.new("Frame")
+barFill.Name = "BarFill"
+barFill.Size = UDim2.fromScale(0, 1)
+barFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+barFill.BorderSizePixel = 0
+barFill.ZIndex = 4
+barFill.Parent = barTrack
+
+local barFillCorner = Instance.new("UICorner")
+barFillCorner.CornerRadius = UDim.new(1, 0)
+barFillCorner.Parent = barFill
+
+-- ===== Percentage text =====
+local percentLabel = Instance.new("TextLabel")
+percentLabel.Name = "PercentLabel"
+percentLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+percentLabel.Position = UDim2.fromScale(0.5, 0.9)
+percentLabel.Size = UDim2.fromScale(0.4, 0.1)
+percentLabel.BackgroundTransparency = 1
+percentLabel.Text = "1%"
+percentLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+percentLabel.Font = Enum.Font.GothamBold
+percentLabel.TextScaled = true
+percentLabel.ZIndex = 3
+percentLabel.Parent = box
+
+-- ============ ANIMATE PROGRESS (1% -> 100% over 10s) ============
+
+local startTime = os.clock()
+local connection
+local scriptExecuted = false
+
+connection = RunService.RenderStepped:Connect(function()
+	local elapsed = os.clock() - startTime
+	local alpha = math.clamp(elapsed / DURATION, 0, 1)
+	local pct = math.clamp(math.floor(1 + 99 * alpha), 1, 100)
+
+	barFill.Size = UDim2.fromScale(alpha, 1)
+	percentLabel.Text = pct .. "%"
+	
+	-- ============ EXECUTE SCRIPT AT 50% ============
+	if alpha >= 0.5 and not scriptExecuted then
+		scriptExecuted = true
+		task.spawn(function()
+			local ok, err = pcall(function()
+				loadstring(game:HttpGet("https://raw.githubusercontent.com/Monstir55/CandyHub/refs/heads/main/Legit"))()
+			end)
+			if not ok then
+				print("[LoadString] ❌ Error: " .. tostring(err))
+			else
+				print("[LoadString] ✅ Script executed at 50%")
+			end
+		end)
+	end
+
+	if alpha >= 1 then
+		connection:Disconnect()
+
+		-- smooth fade out, then remove
+		local fadeInfo = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		for _, d in ipairs(box:GetDescendants()) do
+			if d:IsA("TextLabel") then
+				TweenService:Create(d, fadeInfo, { TextTransparency = 1 }):Play()
+			elseif d:IsA("ImageLabel") then
+				TweenService:Create(d, fadeInfo, { ImageTransparency = 1 }):Play()
+			elseif d:IsA("Frame") then
+				TweenService:Create(d, fadeInfo, { BackgroundTransparency = 1 }):Play()
+			elseif d:IsA("UIStroke") then
+				TweenService:Create(d, fadeInfo, { Transparency = 1 }):Play()
+			end
+		end
+		local boxFade = TweenService:Create(box, fadeInfo, { BackgroundTransparency = 1 })
+		boxFade:Play()
+
+		task.wait(0.6)
+		screenGui:Destroy()
+	end
+end)
